@@ -156,7 +156,7 @@ function onMsg(c,m){
     if(!started||!c.admin)return;started=false;for(const x of clients.values()){x.seat=null;x.spect=false;}
     bcast({t:'reset'});if(!c.name)send(c,{t:'reset'});console.log('Table reset by a new player');
   }else if(m.t==='reset'){
-    if(!started)return;started=false;for(const x of clients.values()){x.seat=null;x.spect=false;}
+    if(!started||!c.name||!(c.admin||c.seat!=null))return; // only players at the table (or the admin) can end the gamestarted=false;for(const x of clients.values()){x.seat=null;x.spect=false;}
     bcast({t:'reset'});console.log('Back to lobby');
   }
 }
@@ -181,6 +181,9 @@ setInterval(()=>{
 
 server.on('upgrade',(req,sock)=>{
   if(req.url.split('?')[0]!=='/ws'||!req.headers['sec-websocket-key']){sock.destroy();return;}
+  // only pages served by this server may connect: otherwise any website open on the server computer could join as the admin
+  const origin=req.headers.origin;
+  if(origin){let ok=false;try{ok=new URL(origin).host===req.headers.host;}catch{}if(!ok){sock.destroy();return;}}
   const accept=crypto.createHash('sha1').update(req.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');
   sock.setNoDelay(true);
@@ -192,7 +195,7 @@ server.on('upgrade',(req,sock)=>{
       const op=buf[0]&15,masked=buf[1]&128;let len=buf[1]&127,off=2;
       if(len===126){if(buf.length<4)return;len=buf.readUInt16BE(2);off=4;}
       else if(len===127){if(buf.length<10)return;len=Number(buf.readBigUInt64BE(2));off=10;}
-      if(len>65536){sock.destroy();return;}
+      if(len>65536||!masked){sock.destroy();return;} // browsers always mask their frames (RFC 6455 5.1)
       const mk=off;if(masked)off+=4;
       if(buf.length<off+len)return;
       const pl=Buffer.from(buf.subarray(off,off+len));

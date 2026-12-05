@@ -2251,7 +2251,7 @@ async function doAction(p,a){
     case'call':{const amt=Math.min(toCall,p.stack);putIn(p,amt);
       if(p.stack===0){p.allIn=true;announce(p,'allin',p.bet,'calls ALL-IN');p.char.react('push',1.1);cue('allin',p);}
       else{announce(p,'call',amt);p.char.react('reach',0.7);cue('act',p);}break;}
-    case'raise':{const cap=maxTo(p),to=Math.min(a.to,cap);const isMax=to>=cap;const prev=curBet;putIn(p,to-p.bet);if(p.stack===0)p.allIn=true;
+    case'raise':{const cap=maxTo(p),to=Math.min(Math.max(a.to,curBet+minRaise),cap);const isMax=to>=cap;const prev=curBet;putIn(p,to-p.bet);if(p.stack===0)p.allIn=true;
       const by=to-prev;
       if(board.length===0&&p.human&&(p.allIn||isMax))p.shoves=(p.shoves||0)+1;
       streetAgg=p;if(by>=minRaise){minRaise=by;curBet=to;raisesThis++;for(const q of players)if(q!==p&&canAct(q))q.needAct=true;}
@@ -3571,7 +3571,9 @@ const bjDiscard=()=>({p:BJ.T.L(-1.05,0.3,1.11),yaw:BJ.T.rot,flip:Math.PI});
 const chest=p=>p.char.root.position.clone().add(V(0,1.15,0));
 function handPt(){const s=gSpot();if(!s)return chest(ME);return s.pos.clone().add(V(Math.sin(s.yaw)*0.45,1.0,Math.cos(s.yaw)*0.45));}
 function bjOpen(){const s=gSpot();if(!s||!s.t)return;if(BJ.T&&(BJ.T!==s.t||BJ.k!==s.k))bjSweep(true);BJ.T=s.t;BJ.k=s.k;if(BJ.state==='idle'){BJ.state='bet';BJ.msg='Place your bet';BJ.cls='';}bjChips();bjLabels();}
-function bjLeave(){if(BJ.state==='play')bjStand();else if(BJ.state==='bet'&&BJ.bet){BJ.bet=0;bjChips();}const g=++BJ.gen;wait(4).then(()=>{if(BJ.gen===g&&curVenue!=='bj'&&BJ.state!=='deal'&&BJ.state!=='dealer'){bjSweep(true);BJ.state='idle';}});}
+// leaving mid-hand stands for you (even under 16), so walking away never cancels a hand
+async function bjForceStand(){while(BJ.busy)await wait(0.1);if(BJ.state==='play')bjStand(true);}
+function bjLeave(){if(BJ.state==='play')bjForceStand();else if(BJ.state==='bet'&&BJ.bet){BJ.bet=0;bjChips();}const g=++BJ.gen;wait(4).then(()=>{if(BJ.gen===g&&curVenue!=='bj'&&BJ.state!=='deal'&&BJ.state!=='dealer'){bjSweep(true);BJ.state='idle';}});}
 function bjChips(){if(!BJ.T)return;cstSet('bj:bet',bjBetPos(),BJ.bet*(BJ.doubled?2:1));gbTick();}
 function bjAdd(c){if(!arrived()||!(BJ.state==='bet'||BJ.state==='done')||!BJ.T)return;if(myStack()-BJ.bet<c){gbFlash('Not enough chips');return;}
   if(BJ.state==='done'){bjSweep();BJ.state='bet';}BJ.bet+=c;BJ.msg='Bet '+fmt(BJ.bet);BJ.cls='';
