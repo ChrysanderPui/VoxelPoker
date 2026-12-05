@@ -1,0 +1,4 @@
+# local backup snapshots
+*.pre-*
+*.log
+node_modules/
