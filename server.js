@@ -4,13 +4,13 @@
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os');
 const PORT=+process.env.PORT||8080;
-const PAGE=path.join(__dirname,'index.html');
+const PAGES={'/':'index.html','/index.html':'index.html','/slots.html':'slots.html'}; // the only files served
 
 const server=http.createServer((req,res)=>{
-  const u=req.url.split('?')[0];
-  if(u!=='/'&&u!=='/index.html'){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not found');}
-  fs.readFile(PAGE,(err,data)=>{
-    if(err){res.writeHead(500);return res.end('index.html missing');}
+  const u=req.url.split('?')[0],file=PAGES[u];
+  if(!file){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not found');}
+  fs.readFile(path.join(__dirname,file),(err,data)=>{
+    if(err){res.writeHead(500);return res.end(file+' missing');}
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(data);
   });
 });

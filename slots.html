@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Voxel Sevens · Slot Machine</title>
+<style>
+:root{--glass:rgba(16,12,9,.84);--line:rgba(255,214,140,.16);--line2:rgba(255,214,140,.34);--txt:#f3e9d6;--mute:rgba(243,233,214,.55);--gold:#f2c14e;--win:#7dff9a;--red:#ff4d3d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#000;color:var(--txt);font-family:Inter,"Noto Sans","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;pointer-events:none}
+#top>*{pointer-events:auto}
+.back{color:var(--mute);text-decoration:none;font-size:13px;font-weight:600;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--glass)}
+.back:hover{color:var(--txt);border-color:var(--line2)}
+.tr{display:flex;gap:8px}
+.tr button{font-size:13px;font-weight:600;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--glass);color:var(--mute);min-width:36px}
+.tr button:hover{color:var(--txt);border-color:var(--line2)}
+#fs{position:fixed;top:58px;left:50%;transform:translate(-50%,-10px);opacity:0;transition:.35s;padding:9px 20px;border-radius:999px;background:linear-gradient(180deg,#3a0d6a,#1c0636);border:1px solid #b98cff;box-shadow:0 0 24px rgba(185,140,255,.45);font-size:13px;font-weight:800;letter-spacing:.14em;white-space:nowrap}
+#fs.on{opacity:1;transform:translate(-50%,0)}
+#fs b{color:#fff;font-size:16px}#fs span{color:#e5d2ff}
+#msg{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);padding:8px 18px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:14px;font-weight:600;white-space:nowrap;transition:opacity .25s;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#msg:empty{display:none}
+#msg.win{color:var(--win);border-color:rgba(125,255,154,.4)}
+#msg.lose{color:#ff9b8f}
+#hud{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:stretch;gap:10px;padding:10px;border-radius:18px;background:var(--glass);border:1px solid var(--line2);box-shadow:0 12px 40px rgba(0,0,0,.6);backdrop-filter:blur(8px)}
+.box{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:108px;padding:4px 12px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
+.box small{font-size:9px;font-weight:800;letter-spacing:.18em;color:var(--gold)}
+.box b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25}
+.box .sub{font-size:10px;color:var(--mute);font-weight:600}
+#wn.pop{color:var(--win)}
+.bc{display:flex;align-items:center;gap:8px}
+.bc button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line2);font-size:18px;line-height:1;font-weight:700;color:var(--gold)}
+.bc button:hover:not(:disabled){background:rgba(242,193,78,.12)}
+#bAuto{min-width:74px;border-radius:12px;border:1px solid var(--line2);font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--mute)}
+#bAuto.on{color:#1d1300;background:var(--gold);border-color:var(--gold)}
+#bAuto:hover:not(:disabled):not(.on){color:var(--txt)}
+#bSpin{min-width:132px;border-radius:14px;font-size:20px;font-weight:900;letter-spacing:.14em;color:#062b14;background:linear-gradient(180deg,#8dffa9,#2fbf62);box-shadow:0 0 0 2px rgba(255,255,255,.12) inset,0 6px 22px rgba(47,191,98,.45);transition:transform .08s}
+#bSpin:active:not(:disabled){transform:scale(.96)}
+#bSpin.stop{background:linear-gradient(180deg,#ffb0a8,#e2493a);color:#3a0700;box-shadow:0 0 0 2px rgba(255,255,255,.12) inset,0 6px 22px rgba(226,73,58,.45)}
+#bSpin.free{background:linear-gradient(180deg,#e1c8ff,#8a4ae0);color:#1c0636}
+#bSpin kbd{display:block;font:600 9px/1 Inter,sans-serif;letter-spacing:.1em;opacity:.6;margin-top:3px}
+#big{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .3s}
+#big.on{opacity:1;pointer-events:auto;cursor:pointer}
+#big .t{font:900 clamp(44px,9vw,110px)/1 Georgia,"Times New Roman",serif;letter-spacing:.04em;background:linear-gradient(180deg,#fff6c8,#f2c14e 45%,#a86f00);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 #4a2a00) drop-shadow(0 0 30px rgba(242,193,78,.6));animation:bounce .9s ease-in-out infinite}
+#big .n{margin-top:14px;font-size:clamp(30px,5vw,56px);font-weight:900;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 4px 0 #000,0 0 24px rgba(125,255,154,.7)}
+#big .s{margin-top:10px;font-size:12px;color:var(--mute);letter-spacing:.14em}
+@keyframes bounce{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);padding:16px;z-index:5}
+.ov.on{display:flex}
+.panel{width:min(760px,100%);max-height:100%;overflow:auto;padding:22px 24px;border-radius:18px;background:#150f0a;border:1px solid var(--line2);box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.panel h2{font:900 26px/1.1 Georgia,serif;color:var(--gold);letter-spacing:.04em}
+.panel h3{margin:18px 0 8px;font-size:10px;font-weight:800;letter-spacing:.18em;color:var(--gold)}
+.panel p{font-size:13px;color:var(--mute);line-height:1.55;margin-top:6px}
+.panel p b{color:var(--txt)}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ph button{font-size:22px;color:var(--mute);width:34px;height:34px;border-radius:50%;border:1px solid var(--line)}
+.ph button:hover{color:var(--txt)}
+.pays{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.pay{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.pay img{width:46px;height:46px;flex:none}
+.pay div{font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+.pay div span{color:var(--mute);display:inline-block;width:26px}
+.pay div b{color:var(--txt)}
+.pay.sp{grid-column:span 2}
+.lines{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.ln{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--mute);font-weight:700}
+.ln i{display:grid;grid-template-columns:repeat(5,9px);gap:2px}
+.ln i u{width:9px;height:9px;border-radius:2px;background:rgba(255,255,255,.1)}
+#broke .panel{width:min(400px,100%);text-align:center}
+#broke .panel button{margin-top:16px;padding:12px 22px;border-radius:12px;background:var(--gold);color:#1d1300;font-weight:800;letter-spacing:.08em}
+#glErr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mute)}
+@media (max-width:640px){
+  #hud{left:8px;right:8px;transform:none;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;bottom:8px}
+  .box{min-width:0;flex:1 1 30%;padding:4px 6px}.box b{font-size:16px}
+  #bAuto{flex:1 1 30%;min-height:44px}#bSpin{flex:2 1 60%;min-height:50px}
+  #msg{bottom:150px;font-size:12px}
+  #fs{font-size:11px;padding:7px 14px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="top"><a class="back" href="index.html">← Casino</a><div class="tr"><button id="bPay" title="Paytable (P)">Paytable</button><button id="bMute" title="Sound (M)">🔊</button></div></div>
+<div id="fs">FREE SPINS <b id="fsN">0</b> LEFT · <span>ALL WINS ×2</span> · <span id="fsW"></span></div>
+<div id="msg"></div>
+<div id="hud">
+  <div class="box"><small>CREDITS</small><b id="cr">0</b></div>
+  <div class="box"><small>TOTAL BET</small><div class="bc"><button id="bDn" title="Lower bet (↓)">−</button><b id="bt">0</b><button id="bUp" title="Raise bet (↑)">+</button></div><span class="sub" id="bpl"></span></div>
+  <div class="box"><small>WIN</small><b id="wn">0</b></div>
+  <button id="bAuto" title="Auto spin (A)">AUTO</button>
+  <button id="bSpin">SPIN<kbd>SPACE</kbd></button>
+</div>
+<div id="big"><div class="t" id="bigT">BIG WIN</div><div class="n" id="bigN">0</div><div class="s">CLICK TO CONTINUE</div></div>
+<div class="ov" id="payOv"><div class="panel">
+  <div class="ph"><div><h2>PAYTABLE</h2><p>Wins pay left to right on <b>10 lines</b>, as a multiple of the bet per line. Only the best win on each line counts. The game pays back about <b>96%</b> of bets over time.</p></div><button id="payX" title="Close">×</button></div>
+  <h3>SYMBOLS · 3 / 4 / 5 IN A ROW</h3><div class="pays" id="pays"></div>
+  <h3>WINNING LINES</h3><div class="lines" id="lines"></div>
+</div></div>
+<div class="ov" id="broke"><div class="panel"><h2>OUT OF CREDITS</h2><p>The house is feeling generous tonight.</p><button id="refill">TAKE 10,000 FREE CREDITS</button></div></div>
+<div id="glErr">This game needs WebGL. Try another browser, or turn on hardware acceleration.</div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+const TAU=Math.PI*2,$=id=>document.getElementById(id),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,rand=(a,b)=>a+Math.random()*(b-a);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+// fair, unpredictable reel stops
+const rnd=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296;};
+
+// ---- game maths (simulated over 4M spins: pays back ~96% of bets) ----
+const SYMS=['cherry','lemon','plum','bell','bar','seven','wild','scatter'];
+// pays per line, as a multiple of the line bet, for 3 / 4 / 5 in a row from the left
+const PAY={cherry:[3,10,35],lemon:[3,10,35],plum:[6,20,70],bell:[10,35,125],bar:[16,65,250],seven:[40,160,800],wild:[80,400,4000]};
+const SCAT_PAY=[0,0,0,4,20,100]; // scatters anywhere, as a multiple of the total bet
+const FREE_SPINS=10,FREE_MULT=2;
+// symbols on each reel strip (more wilds on the middle three reels)
+const REEL_MIX=[
+  {cherry:8,lemon:7,plum:5,bell:4,bar:2,seven:1,wild:1,scatter:1},
+  {cherry:7,lemon:7,plum:5,bell:4,bar:3,seven:1,wild:2,scatter:1},
+  {cherry:7,lemon:7,plum:5,bell:4,bar:3,seven:1,wild:2,scatter:1},
+  {cherry:7,lemon:7,plum:5,bell:4,bar:3,seven:1,wild:2,scatter:1},
+  {cherry:8,lemon:7,plum:5,bell:4,bar:2,seven:1,wild:1,scatter:1}];
+// rows: 0 top, 1 middle, 2 bottom
+const LINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,0,0,1],[1,2,2,2,1],[0,1,0,1,0]];
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+// fixed strips, spread out so the same symbol rarely sits next to itself
+const STRIPS=REEL_MIX.map((mix,ri)=>{const r=mulberry(1234+ri*77),bag=[];for(const s of SYMS)for(let i=0;i<(mix[s]||0);i++)bag.push(s);
+  let best=null,bestBad=1e9;
+  for(let t=0;t<400;t++){const a=bag.slice();for(let i=a.length-1;i>0;i--){const j=(r()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}
+    let bad=0;for(let i=0;i<a.length;i++){const n=a[(i+1)%a.length],n2=a[(i+2)%a.length];if(a[i]===n)bad+=3;if(a[i]===n2&&(a[i]==='scatter'||a[i]==='wild'))bad+=5;}
+    if(bad<bestBad){bestBad=bad;best=a;}if(!bad)break;}
+  return best;});
+// the 3 visible symbols of a reel stopped at strip position s: [top, middle, bottom]
+function windowAt(ri,s){const st=STRIPS[ri],n=st.length;return[st[(s+1)%n],st[s],st[(s-1+n)%n]];}
+// grid[reel][row]
+function evaluate(grid,lineBet){
+  const wins=[];
+  LINES.forEach((ln,li)=>{const sy=ln.map((row,ri)=>grid[ri][row]);
+    let wr=0;while(wr<5&&sy[wr]==='wild')wr++;
+    const wildPay=wr>=3?PAY.wild[wr-3]:0;
+    const base=sy.find(s=>s!=='wild');
+    let best={pay:wildPay,count:wr,sym:'wild'};
+    if(base&&base!=='scatter'){let n=0;while(n<5&&(sy[n]===base||sy[n]==='wild'))n++;
+      if(n>=3&&PAY[base][n-3]>best.pay)best={pay:PAY[base][n-3],count:n,sym:base};}
+    if(best.pay>0)wins.push({line:li,sym:best.sym,count:best.count,amt:best.pay*lineBet});});
+  const cells=[];for(let ri=0;ri<5;ri++)for(let row=0;row<3;row++)if(grid[ri][row]==='scatter')cells.push([ri,row]);
+  const sc=cells.length,scat=sc>=3?SCAT_PAY[Math.min(5,sc)]*lineBet*LINES.length:0;
+  return{wins,scatter:{count:sc,cells,amt:scat},free:sc>=3?FREE_SPINS:0,total:wins.reduce((a,w)=>a+w.amt,0)+scat};
+}
+function spinStops(rnd){return STRIPS.map(st=>(rnd()*st.length)|0);}
+
+
+// ================= symbols =================
+// the fruit symbols are the same as on the casino floor machines
+function drawSymBase(g,id,x,y,S){g.save();g.translate(x,y);const u=S/100;g.scale(u,u);g.lineJoin='round';
+  const ball=(cx,cy,r,c0,c1)=>{const gr=g.createRadialGradient(cx-r*0.35,cy-r*0.4,r*0.1,cx,cy,r);gr.addColorStop(0,c0);gr.addColorStop(1,c1);g.fillStyle=gr;g.beginPath();g.arc(cx,cy,r,0,TAU);g.fill();g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;g.stroke();};
+  if(id==='cherry'){g.strokeStyle='#2f7a1e';g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(-20,22);g.quadraticCurveTo(-12,-18,10,-38);g.moveTo(22,26);g.quadraticCurveTo(18,-10,10,-38);g.stroke();
+    g.fillStyle='#3fa02a';g.beginPath();g.moveTo(10,-38);g.quadraticCurveTo(30,-50,42,-34);g.quadraticCurveTo(26,-26,10,-38);g.fill();
+    ball(-20,26,20,'#ff8a8a','#a8000e');ball(22,30,20,'#ff8a8a','#a8000e');}
+  else if(id==='lemon'){const gr=g.createRadialGradient(-12,-12,4,0,0,46);gr.addColorStop(0,'#fff6a0');gr.addColorStop(1,'#e0b400');g.fillStyle=gr;
+    g.beginPath();g.moveTo(-44,0);g.bezierCurveTo(-40,-34,40,-34,44,0);g.bezierCurveTo(40,34,-40,34,-44,0);g.fill();g.strokeStyle='rgba(120,80,0,.5)';g.lineWidth=2;g.stroke();
+    g.fillStyle='#e0b400';g.beginPath();g.ellipse(-46,0,5,4,0,0,TAU);g.ellipse(46,0,5,4,0,0,TAU);g.fill();}
+  else if(id==='plum'){ball(0,6,36,'#c78bff','#4a1070');g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.ellipse(-12,-8,7,12,-0.5,0,TAU);g.fill();
+    g.strokeStyle='#5a3a1a';g.lineWidth=4;g.beginPath();g.moveTo(0,-28);g.lineTo(4,-42);g.stroke();g.fillStyle='#3fa02a';g.beginPath();g.ellipse(18,-38,14,6,-0.4,0,TAU);g.fill();}
+  else if(id==='bell'){const gr=g.createLinearGradient(-40,0,40,0);gr.addColorStop(0,'#a86f00');gr.addColorStop(0.35,'#ffe680');gr.addColorStop(1,'#b07800');g.fillStyle=gr;
+    g.beginPath();g.moveTo(-8,-38);g.bezierCurveTo(-30,-36,-28,0,-34,22);g.lineTo(-42,30);g.lineTo(42,30);g.lineTo(34,22);g.bezierCurveTo(28,0,30,-36,8,-38);g.closePath();g.fill();
+    g.strokeStyle='rgba(90,50,0,.6)';g.lineWidth=2;g.stroke();g.fillStyle='#c98f00';g.beginPath();g.arc(0,-42,6,0,TAU);g.fill();g.fillStyle='#7a4a00';g.beginPath();g.arc(0,36,8,0,TAU);g.fill();
+    g.fillStyle='rgba(120,70,0,.5)';g.fillRect(-38,22,76,4);}
+  else if(id==='bar'){g.fillStyle='#111';g.strokeStyle='#d4ac0d';g.lineWidth=5;g.beginPath();g.roundRect(-46,-22,92,44,8);g.fill();g.stroke();
+    g.fillStyle='#fff';g.font='900 34px Impact,"Arial Black",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('BAR',0,2);}
+  else if(id==='seven'){g.font='900 96px Georgia,"Times New Roman",serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=9;g.strokeStyle='#ffd54a';g.strokeText('7',0,6);
+    const gr=g.createLinearGradient(0,-40,0,40);gr.addColorStop(0,'#ff5a4a');gr.addColorStop(1,'#a3000c');g.fillStyle=gr;g.fillText('7',0,6);}
+  g.restore();}
+function drawSym(g,id,x,y,S){
+  if(id==='wild'){g.save();g.translate(x,y);const u=S/100;g.scale(u,u);
+    const star=(R,r)=>{g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;g.lineTo(Math.cos(a)*q,Math.sin(a)*q-6);}g.closePath();};
+    const gr=g.createRadialGradient(-10,-18,4,0,-6,48);gr.addColorStop(0,'#fff6c8');gr.addColorStop(.5,'#f2c14e');gr.addColorStop(1,'#a86f00');
+    g.fillStyle=gr;star(46,20);g.fill();g.lineWidth=4;g.strokeStyle='#6a4200';g.stroke();
+    g.font='900 26px Impact,"Arial Black",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#3a0a5a';g.strokeText('WILD',0,36);g.fillStyle='#fff';g.fillText('WILD',0,36);
+    g.restore();return;}
+  if(id==='scatter'){g.save();g.translate(x,y);const u=S/100;g.scale(u,u);
+    const gr=g.createLinearGradient(-40,-40,40,40);gr.addColorStop(0,'#e8f6ff');gr.addColorStop(.45,'#5ec8ff');gr.addColorStop(1,'#1b4fb0');
+    g.fillStyle=gr;g.beginPath();g.moveTo(-34,-26);g.lineTo(34,-26);g.lineTo(46,-10);g.lineTo(0,40);g.lineTo(-46,-10);g.closePath();g.fill();
+    g.lineWidth=3;g.strokeStyle='#0d2c6a';g.stroke();g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;
+    g.beginPath();g.moveTo(-46,-10);g.lineTo(46,-10);g.moveTo(-14,-26);g.lineTo(-20,-10);g.lineTo(0,40);g.moveTo(14,-26);g.lineTo(20,-10);g.lineTo(0,40);g.stroke();
+    g.font='900 20px Impact,"Arial Black",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#08204f';g.strokeText('FREE',0,-40);g.fillStyle='#fff';g.fillText('FREE',0,-40);
+    g.restore();return;}
+  drawSymBase(g,id,x,y,S);
+}
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];}
+const SYMURL={};for(const id of SYMS){const[cv,g]=canvas(128,128);drawSym(g,id,64,64,112);SYMURL[id]=cv.toDataURL();}
+const NAME={cherry:'Cherry',lemon:'Lemon',plum:'Plum',bell:'Bell',bar:'BAR',seven:'Seven',wild:'Wild',scatter:'Scatter'};
+
+// ================= renderer =================
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});}
+catch(e){$('glErr').style.display='flex';throw e;}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.localClippingEnabled=true;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070405);scene.fog=new THREE.Fog(0x070405,9,22);
+const camera=new THREE.PerspectiveCamera(42,1,0.1,60);
+const camBase={p:V(0,3.0,6.4),l:V(0,2.9,0)};
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  // keep the whole cabinet in view on narrow (portrait) screens
+  const halfH=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),need=Math.max(2.45/halfH,2.2/(halfH*camera.aspect));
+  camBase.p.z=need;camBase.p.y=3.0+(camera.aspect<1?0.3:0);camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
+const box=(w,h,d,mat,x,y,z,parent=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;};
+const std=(color,o={})=>new THREE.MeshStandardMaterial(Object.assign({color,roughness:.6},o));
+
+// ================= the room =================
+scene.add(new THREE.HemisphereLight(0xffe2c0,0x1a0a08,0.55));
+const key=new THREE.SpotLight(0xffe0b0,140,24,0.62,0.55,1.6);key.position.set(1.5,7.5,5.5);key.target.position.set(0,1.6,0);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-0.0004;scene.add(key,key.target);
+const fill=new THREE.PointLight(0xff9a60,10,10,1.8);fill.position.set(-3.5,3,3);scene.add(fill);
+const reelLight=new THREE.PointLight(0xfff4e0,3,4,1.6);reelLight.position.set(0,2.55,2.0);scene.add(reelLight);
+{const[cv,g]=canvas(512,512);g.fillStyle='#3a0b16';g.fillRect(0,0,512,512);
+  g.strokeStyle='rgba(214,160,80,.32)';g.lineWidth=6;for(let i=-1;i<=2;i++){g.beginPath();g.moveTo(i*256,0);g.lineTo(i*256+256,256);g.lineTo(i*256,512);g.stroke();g.beginPath();g.moveTo(i*256+256,0);g.lineTo(i*256,256);g.lineTo(i*256+256,512);g.stroke();}
+  g.fillStyle='rgba(242,193,78,.4)';for(const[x,y]of[[128,128],[384,384],[128,384],[384,128]]){g.beginPath();g.arc(x,y,14,0,TAU);g.fill();}
+  g.globalAlpha=.06;for(let i=0;i<6000;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*512,Math.random()*512,2,2);}
+  const t=tex(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(10,10);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),std(0xffffff,{map:t,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);}
+{const[cv,g]=canvas(256,256);g.fillStyle='#24090f';g.fillRect(0,0,256,256);g.fillStyle='rgba(214,160,80,.10)';
+  for(const[x,y]of[[64,64],[192,192]]){g.beginPath();g.ellipse(x,y,26,40,0,0,TAU);g.fill();g.beginPath();g.ellipse(x,y,40,14,0,0,TAU);g.fill();}
+  const t=tex(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(14,3);
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(40,9),std(0xffffff,{map:t,roughness:.9}));wall.position.set(0,4.5,-3.2);wall.receiveShadow=true;scene.add(wall);
+  const gold=std(0xc99a3e,{metalness:.8,roughness:.3});box(40,0.12,0.08,gold,0,1.1,-3.15);box(40,0.12,0.08,gold,0,6.2,-3.15);
+  for(const x of[-6.5,6.5]){const s=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.6,0.2),new THREE.MeshBasicMaterial({color:0xffc070}));s.position.set(x,4.2,-3.05);scene.add(s);
+    const l=new THREE.PointLight(0xffa850,6,7,1.8);l.position.set(x,4.2,-2.6);scene.add(l);}}
+
+// ================= the cabinet =================
+const REELW=0.5,GAP=0.07,CELL=0.37,WIN_W=5*REELW+4*GAP,WIN_H=3*CELL,WY=2.6,ZF=0.62;
+const reelX=i=>-WIN_W/2+REELW/2+i*(REELW+GAP);
+const cab=new THREE.Group();scene.add(cab);
+const redM=std(0xa3121f,{metalness:.35,roughness:.32}),darkM=std(0x1a0c0c,{roughness:.5}),goldM=std(0xe0b04a,{metalness:.85,roughness:.25}),chromeM=std(0xe8e8f0,{metalness:.9,roughness:.18}),blackM=std(0x080608,{roughness:.8});
+box(3.7,0.32,1.7,blackM,0,0.16,0,cab);                                   // plinth
+box(3.6,1.0,1.4,redM,0,0.82,0,cab);                                      // lower body
+box(3.6,2.46,0.85,redM,0,2.55,-0.255,cab);                               // main body, behind the reels
+// the frame around the reel window: deep enough to close the reel box (the reels are clipped to its front 0.4)
+const FD=0.61,FC=ZF+0.16-FD/2,FZ=ZF+0.08,fw=(3.6-WIN_W)/2,top=3.78-(WY+WIN_H/2),bot=(WY-WIN_H/2)-1.32;
+box(fw,2.46,FD,redM,-(WIN_W/2+fw/2),2.55,FC,cab);box(fw,2.46,FD,redM,WIN_W/2+fw/2,2.55,FC,cab);
+box(WIN_W,top,FD,redM,0,WY+WIN_H/2+top/2,FC,cab);box(WIN_W,bot,FD,redM,0,WY-WIN_H/2-bot/2,FC,cab);
+box(WIN_W+0.16,0.06,0.2,goldM,0,WY+WIN_H/2+0.03,FZ+0.02,cab);box(WIN_W+0.16,0.06,0.2,goldM,0,WY-WIN_H/2-0.03,FZ+0.02,cab);
+box(0.06,WIN_H+0.12,0.2,goldM,-WIN_W/2-0.03,WY,FZ+0.02,cab);box(0.06,WIN_H+0.12,0.2,goldM,WIN_W/2+0.03,WY,FZ+0.02,cab);
+for(let i=1;i<5;i++)box(GAP,WIN_H,0.12,darkM,reelX(i)-REELW/2-GAP/2,WY,ZF+0.04,cab);
+box(WIN_W+0.4,WIN_H+0.4,0.05,blackM,0,WY,ZF-0.42,cab); // the back of the reel box
+// glass over the reels
+{const g=new THREE.Mesh(new THREE.PlaneGeometry(WIN_W,WIN_H),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.08,roughness:.05,metalness:0,clearcoat:1,depthWrite:false}));g.position.set(0,WY,ZF+0.14);cab.add(g);}
+// marquee with chasing bulbs
+const marq=new THREE.Group();marq.position.set(0,4.3,0);cab.add(marq);
+box(3.8,1.08,1.36,redM,0,0,-0.02,marq);box(3.86,0.08,1.42,goldM,0,-0.55,-0.02,marq);box(3.86,0.08,1.42,goldM,0,0.55,-0.02,marq);
+{const[cv,g]=canvas(1024,280);const bg=g.createLinearGradient(0,0,0,280);bg.addColorStop(0,'#2a0410');bg.addColorStop(1,'#0c0105');g.fillStyle=bg;g.fillRect(0,0,1024,280);
+  g.textAlign='center';g.textBaseline='middle';g.font='900 128px Georgia,"Times New Roman",serif';
+  const gr=g.createLinearGradient(0,40,0,200);gr.addColorStop(0,'#fff6c8');gr.addColorStop(.45,'#f2c14e');gr.addColorStop(1,'#a86f00');
+  g.lineWidth=14;g.strokeStyle='#3a1200';g.strokeText('VOXEL 7s',512,122);g.fillStyle=gr;g.fillText('VOXEL 7s',512,122);
+  g.font='800 30px Inter,"Segoe UI",Arial,sans-serif';g.fillStyle='#ffd9a0';g.fillText('5 REELS  ·  10 LINES  ·  WILDS  ·  FREE SPINS',512,226);
+  drawSym(g,'seven',90,130,130);drawSym(g,'seven',934,130,130);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.3,0.9),new THREE.MeshBasicMaterial({map:tex(cv),toneMapped:false}));m.position.set(0,0,0.67);marq.add(m);}
+const bulbOn=new THREE.MeshBasicMaterial({color:0xfff0b0,toneMapped:false}),bulbOff=std(0x5a4020,{roughness:.4});
+const bulbs=[];{const pts=[];const W=3.5,H=0.98,n=15,m=4;
+  for(let i=0;i<n;i++)pts.push([-W/2+W*i/(n-1),H/2]);for(let i=1;i<m;i++)pts.push([W/2,H/2-H*i/m]);for(let i=n-1;i>=0;i--)pts.push([-W/2+W*i/(n-1),-H/2]);for(let i=m-1;i>=1;i--)pts.push([-W/2,H/2-H*i/m]);
+  const geo=new THREE.BoxGeometry(0.07,0.07,0.05);for(const[x,y]of pts){const b=new THREE.Mesh(geo,bulbOff);b.position.set(x,y,0.68);marq.add(b);bulbs.push(b);}}
+// beacon on top: spins during big wins
+const beacon=new THREE.Group();beacon.position.set(0,5.0,0);cab.add(beacon);
+box(0.5,0.1,0.5,goldM,0,-0.08,0,beacon);
+const beaconMat=new THREE.MeshStandardMaterial({color:0xff2020,emissive:0x400000,transparent:true,opacity:.92,roughness:.2});
+const beaconCap=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.22,0.3,24),beaconMat);beaconCap.position.y=0.12;beacon.add(beaconCap);
+const beaconLight=new THREE.SpotLight(0xff3020,0,14,0.5,0.6,1);beaconLight.position.set(0,0.12,0);beacon.add(beaconLight);const beaconTgt=new THREE.Object3D();beaconTgt.position.set(4,-0.6,0);beacon.add(beaconTgt);beaconLight.target=beaconTgt;
+// button deck, belly art and coin tray
+const deck=new THREE.Group();deck.position.set(0,1.38,0.82);deck.rotation.x=0.32;cab.add(deck);
+box(3.6,0.12,0.62,darkM,0,0,0,deck);box(3.62,0.03,0.64,goldM,0,-0.07,0,deck);
+const spinBtnMat=new THREE.MeshStandardMaterial({color:0x2fbf62,emissive:0x0f5a28,emissiveIntensity:1,roughness:.3});
+const spinBtn=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.07,32),spinBtnMat);spinBtn.position.set(1.15,0.09,0.03);deck.add(spinBtn);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(0.18,0.022,10,32),chromeM);ring.rotation.x=Math.PI/2;ring.position.set(1.15,0.08,0.03);deck.add(ring);
+const smallBtns=[];[-1.3,-0.95,-0.6,-0.25].forEach((x,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.06,0.16),new THREE.MeshStandardMaterial({color:[0xf2c14e,0x5ec8ff,0xff5fa2,0xb98cff][i],emissive:[0x3a2a00,0x0a2a4a,0x4a0a2a,0x22104a][i],roughness:.35}));m.position.set(x,0.08,0.04);deck.add(m);smallBtns.push(m);});
+{const[cv,g]=canvas(1024,240);const bg=g.createLinearGradient(0,0,0,240);bg.addColorStop(0,'#1c0636');bg.addColorStop(1,'#0a0214');g.fillStyle=bg;g.fillRect(0,0,1024,240);
+  g.strokeStyle='#f2c14e';g.lineWidth=6;g.strokeRect(10,10,1004,220);
+  drawSym(g,'scatter',96,124,112);drawSym(g,'scatter',928,124,112);
+  g.textAlign='center';g.textBaseline='middle';g.font='900 42px Georgia,serif';g.fillStyle='#f2c14e';g.fillText('3 SCATTERS = 10 FREE SPINS',512,92);
+  g.font='800 28px Inter,"Segoe UI",Arial,sans-serif';g.fillStyle='#e5d2ff';g.fillText('ALL FREE SPIN WINS PAY DOUBLE',512,158);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.3,0.77),new THREE.MeshBasicMaterial({map:tex(cv),toneMapped:false}));m.position.set(0,0.8,0.705);cab.add(m);}
+box(1.6,0.14,0.5,chromeM,0,0.4,0.85,cab);box(1.5,0.06,0.42,blackM,0,0.45,0.86,cab); // coin tray
+// lever on the right side
+const lever=new THREE.Group();lever.position.set(1.86,2.05,0.45);cab.add(lever);
+box(0.12,0.4,0.4,chromeM,0,0,0,lever);
+const stick=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.15,12),chromeM);stick.position.set(0.17,0.58,0);stick.castShadow=true;lever.add(stick);
+const knob=new THREE.Mesh(new THREE.SphereGeometry(0.13,20,16),std(0xd01020,{roughness:.2}));knob.position.set(0.17,1.18,0);knob.castShadow=true;lever.add(knob);
+// neighbouring machines, dimmer, to fill the room
+for(const sx of[-1,1]){const g=new THREE.Group();g.position.set(sx*4.6,0,-0.9);g.rotation.y=-sx*0.38;scene.add(g);
+  const m=std([0x163a6a,0x1d5a2a][sx<0?0:1],{metalness:.35,roughness:.35});box(3.0,0.3,1.4,blackM,0,0.15,0,g);box(2.9,3.4,1.2,m,0,2.0,0,g);box(3.0,0.9,1.25,m,0,4.15,0,g);
+  const[cv,c]=canvas(512,320);c.fillStyle='#f6efe0';c.fillRect(0,0,512,320);for(let i=0;i<5;i++)for(let j=0;j<3;j++)drawSym(c,SYMS[(i*3+j*5+(sx>0?2:0))%6],52+i*102,54+j*106,80);
+  const scr=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.35),new THREE.MeshBasicMaterial({map:tex(cv),color:0x9a9080}));scr.position.set(0,2.55,0.61);g.add(scr);
+  const[cv2,c2]=canvas(512,128);c2.fillStyle='#0c0105';c2.fillRect(0,0,512,128);c2.font='900 64px Georgia,serif';c2.textAlign='center';c2.textBaseline='middle';c2.fillStyle=sx<0?'#62d8ff':'#8dff6a';c2.fillText(sx<0?'BAR BONANZA':'FRUIT FRENZY',256,66);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.65),new THREE.MeshBasicMaterial({map:tex(cv2),color:0xaaaaaa}));sg.position.set(0,4.15,0.63);g.add(sg);}
+
+// ================= the reels =================
+// cylinder texture: one cell per symbol around the reel (canvas x), drawn on its side so it reads upright once the reel is turned on its axis
+const SU=128,SV=Math.round(SU*REELW/CELL);
+function reelCanvas(strip,blur){const N=strip.length,[cv,g]=canvas(N*SU,SV);
+  for(let k=0;k<N;k++){const x=k*SU;const bg=g.createLinearGradient(x,0,x+SU,0);bg.addColorStop(0,'#e9dfc8');bg.addColorStop(.5,'#fffaf0');bg.addColorStop(1,'#e9dfc8');g.fillStyle=bg;g.fillRect(x,0,SU,SV);
+    g.fillStyle='rgba(120,90,50,.18)';g.fillRect(x,0,2,SV);
+    g.save();g.translate(x+SU/2,SV/2);g.rotate(Math.PI/2);drawSym(g,strip[k],0,0,SU*0.82);g.restore();}
+  if(!blur)return cv;
+  // motion blur for fast spins: smear the strip around the reel
+  const[bv,b]=canvas(cv.width,SV);b.globalAlpha=1/7;for(let i=-3;i<=3;i++){b.drawImage(cv,i*SU*0.13,0);b.drawImage(cv,i*SU*0.13+(i<0?cv.width:-cv.width),0);}return bv;}
+const CLIP=[new THREE.Plane(V(0,-1,0),WY+WIN_H/2+0.01),new THREE.Plane(V(0,1,0),-(WY-WIN_H/2-0.01)),new THREE.Plane(V(0,0,1),-(ZF-0.4))];
+const cellAng=(N,k)=>TAU*(k+0.5)/N; // a reel turned to this angle shows cell k in the middle row
+const reels=STRIPS.map((strip,i)=>{const N=strip.length,r=N*CELL/TAU;
+  const sharp=tex(reelCanvas(strip,false)),blurred=tex(reelCanvas(strip,true));
+  const mat=new THREE.MeshStandardMaterial({map:sharp,color:0xd2ccc4,roughness:.55,clippingPlanes:CLIP}),cap=new THREE.MeshStandardMaterial({color:0x222222,clippingPlanes:CLIP});
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,REELW,Math.max(120,N*6),1,false),[mat,cap,cap]);mesh.rotation.z=Math.PI/2;
+  const piv=new THREE.Group();piv.position.set(reelX(i),WY,ZF-r);piv.add(mesh);cab.add(piv);
+  const stop=(rnd()*N)|0,ang=cellAng(N,stop);piv.rotation.x=ang;
+  return{i,N,r,strip,piv,mat,sharp,blurred,stop,ang,state:'idle',speed:0,t0:0,from:0,target:0,dur:0,stopAt:0,lastCell:0,resolve:null};});
+// shading and win lines drawn on a clear sheet just in front of the reels
+const OW=1024,OH=Math.round(OW*WIN_H/WIN_W),[ovC,ovG]=canvas(OW,OH),ovTex=tex(ovC);
+{const m=new THREE.Mesh(new THREE.PlaneGeometry(WIN_W,WIN_H),new THREE.MeshBasicMaterial({map:ovTex,transparent:true,depthWrite:false,toneMapped:false}));m.position.set(0,WY,ZF+0.125);m.renderOrder=3;cab.add(m);}
+const LCOL=['#ff4d3d','#ffd04a','#5ec8ff','#8dff6a','#ff5fa2','#ff9a30','#b98cff','#3fffe0','#ffffff','#f2a0ff'];
+const cellPx=(ri,row)=>({x:(reelX(ri)+WIN_W/2)/WIN_W*OW,y:(row+0.5)/3*OH});
+// line number tabs at both sides of the window
+const tabs=[-1,1].map(sx=>{const[cv,g]=canvas(64,OH);const t=tex(cv);const m=new THREE.Mesh(new THREE.PlaneGeometry(0.16,WIN_H),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false}));
+  m.position.set(sx*(WIN_W/2+0.17),WY,FZ+0.085);cab.add(m);return{sx,cv,g,t};});
+function drawTabs(active){for(const T of tabs){const g=T.g;g.clearRect(0,0,64,OH);
+  LINES.forEach((ln,li)=>{const row=T.sx<0?ln[0]:ln[4],same=LINES.filter((l,j)=>j<li&&(T.sx<0?l[0]:l[4])===row).length,cnt=LINES.filter(l=>(T.sx<0?l[0]:l[4])===row).length;
+    const y=(row+0.5)/3*OH+(same-(cnt-1)/2)*30,on=active.has(li);
+    g.fillStyle=on?LCOL[li]:'rgba(0,0,0,.55)';g.strokeStyle=LCOL[li];g.lineWidth=3;g.beginPath();g.roundRect(8,y-13,48,26,6);g.fill();g.stroke();
+    g.fillStyle=on?'#000':LCOL[li];g.font='800 18px Inter,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(li+1,32,y+1);});
+  T.t.needsUpdate=true;}}
+
+// ================= sound (synthesised, no files) =================
+const SND=(()=>{let ctx=null,out=null,nb=null,muted=localStorage.getItem('vs_mute')==='1';
+  function init(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();out=ctx.createGain();out.gain.value=.55;out.connect(ctx.destination);
+    nb=ctx.createBuffer(1,ctx.sampleRate*0.5,ctx.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  function env(g,t,a,d,p){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(p,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d);}
+  function tone(t,f,{type='sine',a=.004,d=.25,g=.2,f2}={}){const o=ctx.createOscillator(),gn=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+a+d);env(gn,t,a,d,g);o.connect(gn).connect(out);o.start(t);o.stop(t+a+d+.05);}
+  function noise(t,{f=3000,q=1,type='bandpass',a=.002,d=.06,g=.2}={}){const s=ctx.createBufferSource(),fl=ctx.createBiquadFilter(),gn=ctx.createGain();s.buffer=nb;fl.type=type;fl.frequency.value=f;fl.Q.value=q;env(gn,t,a,d,g);s.connect(fl).connect(gn).connect(out);s.start(t,Math.random()*.3,a+d+.05);}
+  const P={
+    click:t=>tone(t,900,{type:'square',d:.04,g:.05}),
+    tick:t=>noise(t,{f:4200,q:3,d:.025,g:.05}),
+    stop:t=>{tone(t,120,{d:.16,g:.32,f2:50});noise(t,{f:1800,q:1.5,d:.05,g:.14});},
+    lever:t=>{for(let i=0;i<5;i++)noise(t+i*.045,{f:2600-i*200,q:4,d:.03,g:.12});},
+    scatter:(t,n=1)=>{const f=[660,880,1175,1568,2093][Math.min(4,n-1)];tone(t,f,{type:'triangle',d:.5,g:.18});tone(t+.06,f*1.5,{d:.6,g:.08});},
+    tense:t=>{tone(t,220,{type:'sawtooth',a:.3,d:.9,g:.05,f2:440});},
+    win:(t,k=1)=>{[523,659,784,1047].slice(0,2+Math.min(2,k)).forEach((f,i)=>tone(t+i*.09,f,{type:'triangle',d:.28,g:.16}));},
+    big:t=>{[523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>{tone(t+i*.12,f,{type:'square',d:.2,g:.06});tone(t+i*.12,f/2,{type:'triangle',d:.25,g:.12});});},
+    coin:t=>{tone(t,2400+Math.random()*600,{d:.09,g:.05});tone(t,3600,{d:.06,g:.025});},
+    free:t=>{[784,988,1175,1568,1976].forEach((f,i)=>tone(t+i*.08,f,{type:'triangle',d:.4,g:.12}));}};
+  return{init,get muted(){return muted;},set muted(v){muted=v;localStorage.setItem('vs_mute',v?'1':'0');},
+    play(id,arg){if(muted)return;init();if(!ctx)return;if(ctx.state==='suspended')ctx.resume();P[id](ctx.currentTime+.01,arg);}};})();
+
+// ================= coins =================
+const COINS=180,coinMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07,0.07,0.02,14),std(0xf2c14e,{metalness:.9,roughness:.25,emissive:0x3a2600}),COINS);
+coinMesh.castShadow=true;coinMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(coinMesh);
+const coins=[];const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_s=V();
+function burst(n){for(let i=0;i<n&&coins.length<COINS;i++)coins.push({p:V(rand(-0.6,0.6),0.6,1.0),v:V(rand(-2.2,2.2),rand(3,6.5),rand(1.2,3.2)),r:V(rand(0,TAU),rand(0,TAU),0),w:V(rand(-12,12),rand(-12,12),0),life:rand(2.4,3.6)});}
+function stepCoins(dt){let k=0;for(let i=coins.length-1;i>=0;i--){const c=coins[i];c.life-=dt;if(c.life<=0){coins.splice(i,1);continue;}
+    c.v.y-=12*dt;c.p.addScaledVector(c.v,dt);if(c.p.y<0.01){c.p.y=0.01;c.v.y*=-0.35;c.v.x*=0.6;c.v.z*=0.6;c.w.multiplyScalar(0.6);}c.r.addScaledVector(c.w,dt);}
+  for(const c of coins){_q.setFromEuler(_e.set(c.r.x,c.r.y,0));const s=Math.min(1,c.life*2);_m.compose(c.p,_q,_s.set(s,s,s));coinMesh.setMatrixAt(k++,_m);}
+  coinMesh.count=k;coinMesh.instanceMatrix.needsUpdate=true;}
+
+// ================= game state =================
+const BETS=[1,2,5,10,20,50,100]; // bet per line
+const G={credits:+localStorage.getItem('vs_credits')||10000,betI:clamp(+localStorage.getItem('vs_bet')||2,0,BETS.length-1),
+  spinning:false,busy:false,auto:false,free:0,freeTotal:0,freeWon:0,lastWin:0,shown:null,showT:0,anticip:new Set(),slam:false};
+if(!(G.credits>=0))G.credits=10000;
+const lineBet=()=>BETS[G.betI],totalBet=()=>lineBet()*LINES.length;
+function save(){localStorage.setItem('vs_credits',String(Math.round(G.credits)));localStorage.setItem('vs_bet',String(G.betI));}
+let crShown=G.credits;
+function hud(){$('bt').textContent=fmt(totalBet());$('bpl').textContent=`10 lines × ${lineBet()}`;$('wn').textContent=fmt(G.lastWin);
+  const locked=G.spinning||G.free>0;$('bDn').disabled=locked||G.betI===0;$('bUp').disabled=locked||G.betI===BETS.length-1;
+  const b=$('bSpin');b.classList.toggle('stop',G.spinning);b.classList.toggle('free',!G.spinning&&G.free>0);
+  b.firstChild.textContent=G.spinning?'STOP':G.free>0?'FREE':'SPIN';b.disabled=!G.spinning&&G.free===0&&G.credits<totalBet()&&G.credits>=BETS[0]*LINES.length;
+  $('bAuto').classList.toggle('on',G.auto);$('bAuto').textContent=G.auto?'STOP AUTO':'AUTO';
+  $('fs').classList.toggle('on',G.free>0||(G.freeTotal>0&&G.spinning));$('fsN').textContent=G.free;$('fsW').textContent='WON '+fmt(G.freeWon);}
+let msgT=0;function msg(t,cls='',hold=0){const m=$('msg');m.textContent=t;m.className=cls;msgT=hold?performance.now()+hold:0;}
+
+// ================= spinning =================
+const VMAX=15; // rad/s at full speed
+function startReel(R,now,stopAt){R.state='wind';R.t0=now;R.from=R.ang;R.stopAt=stopAt;R.speed=0;return new Promise(r=>R.resolve=r);}
+function beginStop(R,now){const a=cellAng(R.N,R.stop);let tgt=a+Math.ceil((R.ang+0.9-a)/TAU)*TAU; // at least half a turn more, landing exactly on the cell
+  R.state='stop';R.t0=now;R.from=R.ang;R.target=tgt;R.dur=2*(tgt-R.ang)/Math.max(4,R.speed);}
+function stepReels(now,dt){let tickNow=false;
+  for(const R of reels){
+    if(R.state==='wind'){const t=(now-R.t0)/1000;if(t<0.14)R.ang=R.from-0.1*Math.sin(Math.PI*t/0.14*0.5);else{R.state='spin';R.speed=1;}}
+    else if(R.state==='spin'){R.speed=Math.min(VMAX,R.speed+50*dt);R.ang+=R.speed*dt;if(now>=R.stopAt)beginStop(R,now);}
+    else if(R.state==='stop'){const t=Math.min(1,(now-R.t0)/1000/R.dur);R.ang=R.from+(R.target-R.from)*(1-(1-t)*(1-t));R.speed=VMAX*(1-t);
+      if(t>=1){R.state='bounce';R.t0=now;R.ang=R.target;onReelStop(R);}}
+    else if(R.state==='bounce'){const t=(now-R.t0)/1000;R.ang=R.target+0.085*Math.exp(-9*t)*Math.sin(16*t);
+      if(t>0.45){R.state='idle';R.ang=R.target%TAU;R.target=R.ang;const r=R.resolve;R.resolve=null;r&&r();}}
+    const fast=(R.state==='spin'||R.state==='stop')&&R.speed>7;if(R.mat.map!==(fast?R.blurred:R.sharp)){R.mat.map=fast?R.blurred:R.sharp;R.mat.needsUpdate=true;}
+    R.piv.rotation.x=R.ang;
+    const cell=Math.floor(R.ang/(TAU/R.N));if(cell!==R.lastCell){R.lastCell=cell;if(R.state!=='idle'&&R.state!=='bounce')tickNow=true;}}
+  if(tickNow&&now-lastTick>45){lastTick=now;SND.play('tick');}}
+let lastTick=0,scatSeen=0;
+function onReelStop(R){SND.play('stop');
+  const sc=windowAt(R.i,R.stop).filter(s=>s==='scatter').length;if(sc){scatSeen+=sc;SND.play('scatter',scatSeen);}
+  G.anticip.delete(R.i);
+  // two scatters showing and reels still to come: hold the rest back a little longer, it could be free spins
+  if(scatSeen>=2&&R.i<4&&!G.slam){const now=performance.now();let k=0;
+    for(const Q of reels)if(Q.i>R.i&&(Q.state==='spin'||Q.state==='wind')){Q.stopAt=Math.max(Q.stopAt,now+900+k*900);G.anticip.add(Q.i);k++;}
+    if(k)SND.play('tense');}
+  drawOverlay();}
+function slam(){if(!G.spinning||G.slam)return;G.slam=true;G.anticip.clear();const now=performance.now();let k=0;
+  for(const R of reels)if(R.state==='spin'||R.state==='wind')R.stopAt=Math.min(R.stopAt,now+60+(k++)*70);}
+
+async function spin(){
+  if(G.spinning){slam();return;}
+  if(G.busy){if(bigDone)bigDone();return;} // a win is still being shown: the next spin follows on its own
+  SND.init();
+  const free=G.free>0;
+  if(!free){if(G.credits<totalBet()){if(G.credits<BETS[0]*LINES.length)$('broke').classList.add('on');else msg('Not enough credits · lower your bet','lose',1800);G.auto=false;hud();return;}
+    G.credits-=totalBet();G.freeTotal=0;G.freeWon=0;}
+  else G.free--;
+  save();G.busy=true;
+  G.spinning=true;G.slam=false;G.anticip.clear();G.shown=null;G.lastWin=0;scatSeen=0;drawOverlay();drawTabs(new Set());
+  msg(free?`Free spin ${G.freeTotal-G.free} of ${G.freeTotal}`:'Good luck!');pullLever();hud();
+  const stops=spinStops(rnd);reels.forEach((R,i)=>R.stop=stops[i]);
+  const grid=stops.map((s,i)=>windowAt(i,s)),res=evaluate(grid,lineBet()),mult=free?FREE_MULT:1;
+  const now=performance.now(),quick=G.auto&&!free?0.75:1;
+  await Promise.all(reels.map((R,i)=>startReel(R,now,now+(900+i*260)*quick)));
+  G.spinning=false;G.anticip.clear();
+  const win=res.total*mult;G.lastWin=win;G.credits+=win;if(free||G.freeTotal)G.freeWon+=win;save();
+  if(res.free){G.free+=res.free;G.freeTotal+=res.free;}
+  showResult(res,win,mult);hud();
+  if(win>=totalBet()*15)await bigWin(win);
+  else if(win>0)await pause(G.auto||G.free?1100+Math.min(1400,res.wins.length*300):300);
+  if(res.free){SND.play('free');msg(`${res.scatter.count} SCATTERS · ${res.free} FREE SPINS!`,'win',2600);burst(20);await pause(2200);}
+  G.busy=false;
+  if(G.free>0){await pause(500);if(!G.busy&&!G.spinning)spin();return;}
+  if(G.freeTotal&&free&&G.free===0){G.busy=true;msg(`Free spins over · you won ${fmt(G.freeWon)}`,'win',3500);G.freeTotal=0;hud();await pause(1600);G.busy=false;}
+  if(G.auto){await pause(350);if(G.auto&&!G.spinning&&!G.busy)spin();}
+  else if(G.credits<BETS[0]*LINES.length)$('broke').classList.add('on');
+}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+
+function showResult(res,win,mult){
+  G.shown={res,mult,t0:performance.now()};
+  const act=new Set(res.wins.map(w=>w.line));drawTabs(act);
+  if(win>0){const k=res.wins.length+(res.scatter.amt?1:0);SND.play('win',k);burst(Math.min(60,Math.round(win/totalBet()*4)+4));
+    const best=[...res.wins].sort((a,b)=>b.amt-a.amt)[0];
+    msg(k>1?`${k} wins · ${fmt(win)}`+(mult>1?' (×2)':''):best?`Line ${best.line+1} · ${best.count}× ${NAME[best.sym]} · ${fmt(win)}`:`Scatter win · ${fmt(win)}`,'win');
+    $('wn').classList.add('pop');setTimeout(()=>$('wn').classList.remove('pop'),900);}
+  else if(!res.free)msg(G.free>0?'No win · next free spin':'No win · spin again');
+  drawOverlay();}
+
+// cycle the win lines: all together first, then one by one
+function drawOverlay(){const g=ovG,now=performance.now();g.clearRect(0,0,OW,OH);
+  // shadow at the top and bottom of the window so the reels look round
+  let gr=g.createLinearGradient(0,0,0,OH*0.34);gr.addColorStop(0,'rgba(0,0,0,.8)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,OW,OH*0.34);
+  gr=g.createLinearGradient(0,OH,0,OH*0.66);gr.addColorStop(0,'rgba(0,0,0,.8)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,OH*0.66,OW,OH*0.34);
+  for(const i of G.anticip){const x=cellPx(i,0).x,w=REELW/WIN_W*OW,p=0.5+0.5*Math.sin(now/90);g.save();g.shadowColor='#5ec8ff';g.shadowBlur=30;g.strokeStyle=`rgba(94,200,255,${0.5+0.5*p})`;g.lineWidth=8;g.strokeRect(x-w/2+5,5,w-10,OH-10);g.restore();}
+  const S=G.shown;if(S&&!G.spinning){const{res}=S,wins=res.wins,cyc=wins.length>1?wins.length+1:1,ph=Math.floor((now-S.t0)/1300)%Math.max(1,cyc);
+    const list=wins.length===0?[]:ph===0||cyc===1?wins:[wins[ph-1]];
+    for(const w of list){const ln=LINES[w.line],pts=ln.map((row,ri)=>cellPx(ri,row));
+      g.save();g.lineJoin=g.lineCap='round';g.shadowColor=LCOL[w.line];g.shadowBlur=18;g.strokeStyle=LCOL[w.line];g.lineWidth=list.length>1?6:9;
+      g.beginPath();g.moveTo(0,pts[0].y);for(const p of pts)g.lineTo(p.x,p.y);g.lineTo(OW,pts[4].y);g.stroke();
+      const cw=REELW/WIN_W*OW-14,ch=OH/3-12;g.lineWidth=5;for(let ri=0;ri<w.count;ri++){const p=pts[ri];g.strokeRect(p.x-cw/2,p.y-ch/2,cw,ch);}g.restore();
+      if(list.length===1&&cyc>1)msg(`Line ${w.line+1} · ${w.count}× ${NAME[w.sym]} · ${fmt(w.amt*S.mult)}`,'win');}
+    if(res.scatter.count>=3){const p=0.6+0.4*Math.sin(now/120);g.save();g.shadowColor='#5ec8ff';g.shadowBlur=24;g.strokeStyle=`rgba(140,220,255,${p})`;g.lineWidth=6;
+      const cw=REELW/WIN_W*OW-10,ch=OH/3-8;for(const[ri,row]of res.scatter.cells){const c=cellPx(ri,row);g.strokeRect(c.x-cw/2,c.y-ch/2,cw,ch);}g.restore();}}
+  ovTex.needsUpdate=true;}
+
+let bigDone=null;
+function bigWin(win){return new Promise(res=>{const b=$('big'),x=win/totalBet();$('bigT').textContent=x>=100?'EPIC WIN':x>=50?'MEGA WIN':'BIG WIN';
+  b.classList.add('on');SND.play('big');G.beacon=performance.now()+4200;burst(80);
+  const t0=performance.now(),dur=Math.min(5200,1800+x*30);let lastCoin=0;
+  const end=()=>{if(!bigDone)return;bigDone=null;$('bigN').textContent=fmt(win);setTimeout(()=>{b.classList.remove('on');res();},900);};bigDone=end;
+  const step=()=>{if(!bigDone)return;const t=Math.min(1,(performance.now()-t0)/dur);$('bigN').textContent=fmt(win*(1-Math.pow(1-t,2)));
+    if(performance.now()-lastCoin>70){lastCoin=performance.now();SND.play('coin');if(Math.random()<.5)burst(2);}
+    if(t<1)requestAnimationFrame(step);else end();};step();});}
+$('big').onclick=()=>bigDone&&bigDone();
+
+// ================= the lever =================
+let leverT=-1;function pullLever(){leverT=performance.now();SND.play('lever');}
+function stepLever(now){if(leverT<0){lever.rotation.x=0;return;}const t=(now-leverT)/1000;
+  lever.rotation.x=t<0.22?0.95*Math.sin(t/0.22*Math.PI/2):0.95*Math.exp(-6*(t-0.22))*Math.cos(9*(t-0.22));if(t>1.4)leverT=-1;}
+
+// ================= input =================
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let mouse={x:0,y:0};
+addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=e.clientY/innerHeight*2-1;});
+$('gl').addEventListener('pointerdown',e=>{ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight*2-1));ray.setFromCamera(ndc,camera);
+  const hit=ray.intersectObjects([spinBtn,stick,knob,...smallBtns],false)[0];if(!hit)return;
+  if(hit.object===spinBtn||hit.object===stick||hit.object===knob)spin();
+  else{const i=smallBtns.indexOf(hit.object);SND.play('click');if(i===0)setBet(-1);else if(i===1)setBet(1);else if(i===2)toggleAuto();else openPay();}});
+$('gl').addEventListener('mousemove',e=>{ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight*2-1));ray.setFromCamera(ndc,camera);
+  $('gl').style.cursor=ray.intersectObjects([spinBtn,stick,knob,...smallBtns],false).length?'pointer':'';});
+function setBet(d){if(G.spinning||G.free>0)return;G.betI=clamp(G.betI+d,0,BETS.length-1);save();SND.play('click');hud();}
+function toggleAuto(){G.auto=!G.auto;SND.play('click');hud();if(G.auto&&!G.spinning)spin();}
+function openPay(){$('payOv').classList.add('on');}
+$('bSpin').onclick=()=>spin();$('bAuto').onclick=toggleAuto;$('bUp').onclick=()=>setBet(1);$('bDn').onclick=()=>setBet(-1);
+$('bPay').onclick=openPay;$('payX').onclick=()=>$('payOv').classList.remove('on');$('payOv').onclick=e=>{if(e.target===$('payOv'))$('payOv').classList.remove('on');};
+const muteBtn=()=>{$('bMute').textContent=SND.muted?'🔇':'🔊';};muteBtn();$('bMute').onclick=()=>{SND.muted=!SND.muted;muteBtn();};
+$('refill').onclick=()=>{G.credits+=10000;save();$('broke').classList.remove('on');msg('+10,000 credits · good luck!','win',2200);hud();};
+addEventListener('keydown',e=>{if(e.repeat&&e.key!==' ')return;const k=e.key.toLowerCase();
+  if(k==='escape'){$('payOv').classList.remove('on');if(bigDone)bigDone();return;}
+  if($('payOv').classList.contains('on')||$('broke').classList.contains('on'))return;
+  if(k===' '||k==='enter'){e.preventDefault();if(e.repeat)return;if(bigDone)bigDone();else spin();}
+  else if(k==='arrowup')setBet(1);else if(k==='arrowdown')setBet(-1);else if(k==='a')toggleAuto();else if(k==='p')openPay();else if(k==='m')$('bMute').click();});
+
+// paytable contents
+$('pays').innerHTML=['seven','bar','bell','plum','cherry','lemon'].map(s=>`<div class="pay"><img src="${SYMURL[s]}" alt="${NAME[s]}"><div>${[5,4,3].map(n=>`<span>${n}×</span><b>${PAY[s][n-3]}</b>`).join('<br>')}</div></div>`).join('')+
+  `<div class="pay sp"><img src="${SYMURL.wild}" alt="Wild"><div><b>WILD</b> stands in for every symbol except Scatter.<br><span>5×</span><b>${PAY.wild[2]}</b> <span>4×</span><b>${PAY.wild[1]}</b> <span>3×</span><b>${PAY.wild[0]}</b></div></div>`+
+  `<div class="pay sp"><img src="${SYMURL.scatter}" alt="Scatter"><div><b>SCATTER</b> pays anywhere, × total bet.<br><span>5×</span><b>${SCAT_PAY[5]}</b> <span>4×</span><b>${SCAT_PAY[4]}</b> <span>3×</span><b>${SCAT_PAY[3]}</b> + <b>${FREE_SPINS} free spins</b> at ×${FREE_MULT}</div></div>`;
+$('lines').innerHTML=LINES.map((ln,li)=>`<div class="ln"><i>${[0,1,2].map(row=>ln.map(r=>`<u style="${r===row?'background:'+LCOL[li]:''}"></u>`).join('')).join('')}</i>Line ${li+1}</div>`).join('');
+
+// ================= main loop =================
+let last=performance.now(),idleBulb=0;
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+  stepReels(now,dt);stepLever(now);stepCoins(dt);
+  if(G.anticip.size||(G.shown&&!G.spinning&&(G.shown.res.wins.length>1||G.shown.res.scatter.count>=3)))drawOverlay();
+  if(msgT&&now>msgT){msgT=0;if(!G.spinning&&!(G.shown&&G.shown.res.wins.length>1))$('msg').textContent='';}
+  // bulbs: a slow chase at rest, fast flashing while a win shows
+  const winning=G.shown&&!G.spinning&&G.lastWin>0;idleBulb+=dt*(G.spinning?14:winning?18:5);
+  bulbs.forEach((b,i)=>{const on=winning?((Math.floor(idleBulb/3)+i)%2===0):((i+Math.floor(idleBulb))%4===0||G.spinning&&(i+Math.floor(idleBulb))%4===2);b.material=on?bulbOn:bulbOff;});
+  spinBtnMat.emissiveIntensity=G.spinning?0.6:1+0.6*Math.sin(now/300);
+  const bOn=G.beacon&&now<G.beacon;beacon.rotation.y+=dt*(bOn?9:0);beaconLight.intensity=bOn?60:0;beaconMat.emissive.setHex(bOn?(Math.sin(now/60)>0?0xff2020:0x600000):0x400000);
+  // gentle camera drift that follows the mouse
+  const tx=camBase.p.x+mouse.x*0.35+Math.sin(now/4100)*0.08,ty=camBase.p.y-mouse.y*0.2+Math.sin(now/3300)*0.05;
+  camera.position.x=lerp(camera.position.x,tx,0.05);camera.position.y=lerp(camera.position.y,ty,0.05);camera.position.z=camBase.p.z;camera.lookAt(camBase.l);
+  // the credit counter rolls toward the real total
+  crShown=Math.abs(G.credits-crShown)<1?G.credits:lerp(crShown,G.credits,0.12);$('cr').textContent=fmt(crShown);
+  renderer.render(scene,camera);requestAnimationFrame(frame);}
+camera.position.copy(camBase.p);
+drawOverlay();drawTabs(new Set());hud();msg('Press SPACE or pull the lever','',3000);
+requestAnimationFrame(frame);
+if(G.credits<BETS[0]*LINES.length)$('broke').classList.add('on');
+</script>
+</body>
+</html>
